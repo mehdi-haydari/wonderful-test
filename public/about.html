@@ -64,26 +64,27 @@
       <p>Provider requests have a default 10-second deadline. Network failures, rate limits and invalid output return an unavailable result. The browser keeps the conversation in memory for retry, and New conversation prevents late responses from restoring an old chat. API keys stay on the backend.</p>
     </section>
     <section class="about-section" aria-labelledby="limits-title">
-      <p class="eyebrow">04 / WHAT STILL NEEDS WORK</p>
-      <h2 id="limits-title">Valid JSON is not the same as a justified conclusion.</h2>
-      <div class="example-box"><p class="eyebrow">OBSERVED LIMITATION</p><h3>“My BMW is dead.”</h3><p>The model classified this as electrical before asking what “dead” meant. Once the city was provided, the application had all four fields and returned garages. The response passed structural validation, but the category was not sufficiently supported by the symptoms.</p></div>
-      <ul class="editorial-list">
-        <li><strong>Ambiguity:</strong> the current guard checks field shape and allowed service labels, not whether there is enough evidence for a classification.</li>
-        <li><strong>Urgency:</strong> the prototype does not assess whether a vehicle is safe to drive or whether emergency assistance is needed.</li>
-        <li><strong>Routing:</strong> city names do not measure travel distance. Source order does not rank garage quality or availability.</li>
-        <li><strong>Capabilities:</strong> listed parts and specialisms describe capability, not current stock or an available specialist.</li>
-        <li><strong>Conversation:</strong> history has finite request limits and lives in browser memory. Reloading the page clears it.</li>
-      </ul>
+      <p class="eyebrow">04 / ARCHITECTURE ADDITIONS</p>
+      <h2 id="limits-title">From a prototype to an operational co-pilot.</h2>
+      <p>These are possible next steps, not features already implemented. The core separation would remain: the model interprets the conversation, while application code validates information and controls access to operational systems.</p>
+      <ol class="improvement-list">
+        <li><h3>Explicit conversation state and a routing decision</h3><p>Maintain confirmed facts, unresolved symptoms and corrections in a structured session. Add a decision step that chooses whether to clarify, search or escalate, rather than treating four populated fields as sufficient evidence to route.</p></li>
+        <li><h3>Separate tools for operational data</h3><p>Expose garage search, parts inventory and specialist availability through narrowly scoped tools with validated inputs. The model could request information, while application code checks and executes each operation. Keep bookings as a separate, explicitly confirmed action.</p></li>
+        <li><h3>A refresh pipeline and shared catalogue store</h3><p>Move snapshots into shared durable storage and run validation and refreshes independently of calls. Publish a new catalogue version only after it passes checks; retain the previous version on failure. Use indexed brand, service and location queries as the catalogue grows.</p></li>
+        <li><h3>Resilience and observability</h3><p>Add request tracing, stage-level timing, usage monitoring and bounded retry policies. Evaluate an explicit provider fallback for transient failures, with a total latency and cost budget. Track catalogue version and model configuration so failed interactions can be investigated.</p></li>
+        <li><h3>Sessions, access and human handoff</h3><p>Add authenticated operator sessions, role-based tool access and a defined retention policy. Provide a handoff that carries the confirmed facts and unresolved questions to a specialist. A later voice layer could connect speech recognition and synthesis to the same conversation service.</p></li>
+      </ol>
     </section>
     <section class="about-section" aria-labelledby="improvements-title">
-      <p class="eyebrow">05 / HOW IT COULD IMPROVE</p>
-      <h2 id="improvements-title">Improve the decision before expanding the interface.</h2>
+      <p class="eyebrow">05 / EVALUATION PLAN</p>
+      <h2 id="improvements-title">Measure each stage, then test the whole conversation.</h2>
+      <p>Use repeatable scenarios to compare prompts, models and architecture changes. Keep extraction quality, matching correctness and conversation quality separate so a failure can be traced to the right stage. The measures below are proposed; this page does not claim benchmark results.</p>
       <ol class="improvement-list">
-        <li><h3>Clarify before classifying</h3><p>Introduce an explicit “enough information to route” decision and targeted symptom questions. For the BMW example, first ask whether the engine turns over and whether dashboard lights appear. Evaluate these rules against ambiguous descriptions.</p></li>
-        <li><h3>Handle urgent cases explicitly</h3><p>Develop escalation rules with automotive experts, including when the operator should stop garage routing and direct the caller to appropriate assistance.</p></li>
-        <li><h3>Connect operational data</h3><p>Use a real franchise feed, specialist availability and current parts stock. Add distance-based routing and make freshness visible to operators.</p></li>
-        <li><h3>Measure real outcomes</h3><p>Build a labelled set of call scenarios covering vague symptoms, corrections, unsupported faults and provider failures. Track classification accuracy, relevant follow-ups, response latency and whether the recommended garage can actually complete the repair.</p></li>
-        <li><h3>Prepare for day-to-day use</h3><p>Add appropriate access control, usage limits, operational monitoring and a data-retention policy before handling real customer calls. Extend to voice only after the text workflow is dependable.</p></li>
+        <li><h3>A labelled scenario set</h3><p>Build cases with automotive experts covering clear faults, vague descriptions, multiple symptoms, corrections, missing details, unsupported services and urgent situations. Label expected facts, acceptable routing categories and when the assistant should ask another question or hand off.</p></li>
+        <li><h3>Extraction and matching checks</h3><p>Measure field-level accuracy, unsupported service inferences and whether unknown values stay unknown. Check garage eligibility, duplicate removal, city ordering and the three-result limit with deterministic assertions against a fixed catalogue version.</p></li>
+        <li><h3>Multi-turn conversation evaluations</h3><p>Simulate operators answering out of order, changing a vehicle or city, and correcting earlier information. Check that the assistant retains confirmed facts, asks useful questions and avoids routing too early. An LLM-as-a-judge can help score relevance and clarity, calibrated against human review; it should not be the sole judge of routing or safety.</p></li>
+        <li><h3>Reliability, latency and cost</h3><p>Inject rate limits, timeouts, malformed output and stale data. Verify that failures preserve the conversation and never fabricate results. Track end-to-end p50 and p95 response times, provider failure rates, tokens and cost per completed routing session.</p></li>
+        <li><h3>Regression gates and an operator pilot</h3><p>Run a held-out evaluation set before changing a prompt or model, alongside the existing offline tests. Then pilot with operators and measure handling time, manual corrections and whether the first garage has the required capability, parts and specialist. Use those outcomes to decide what to improve next.</p></li>
       </ol>
     </section>
     <footer class="about-footer"><a href="/">Try the garage assistant</a><a href="https://github.com/mehdi-haydari/wonderful-test" target="_blank" rel="noopener noreferrer">View the source on GitHub</a></footer>
