@@ -36,7 +36,10 @@ type ExtractionDetails = { extraction: ExtractedServiceRequest; model: string };
 type NeedsInformation = Extract<MatchResult, { status: "needs_information" }>;
 type DataUnavailable = Extract<MatchResult, { status: "data_unavailable" }>;
 
+const unavailableSymptomsMessage = "There are no further symptom details available, so I cannot reliably select a garage service. Please arrange a human review.";
+
 export type RecommendationResult =
+  | { status: "insufficient_information"; candidates: []; issues: [MatchIssue]; warnings: string[]; extraction: ExtractedServiceRequest; model: string }
   | (Exclude<MatchResult, NeedsInformation> & ExtractionDetails)
   | (NeedsInformation & ExtractionDetails & { followUpQuestion: string })
   | (DataUnavailable & { extraction: null })
@@ -86,6 +89,17 @@ export async function recommendGarages(
   }
 
   const { extraction, model } = outcome;
+  // Explicitly unavailable symptoms are different from an unanswered question.
+  // Preserve that state across turns if the model subsequently omits the field.
+  const alreadyUnavailable = input.history?.some(message =>
+    message.role === "assistant" && message.content === unavailableSymptomsMessage);
+  if (extraction.problem === null || (extraction.problem === undefined && alreadyUnavailable)) {
+    return {
+      status: "insufficient_information", candidates: [],
+      issues: [{ field: "problem", message: unavailableSymptomsMessage }], warnings,
+      extraction: { ...extraction, problem: null, service: null }, model,
+    };
+  }
   const validation = validateServiceRequest(extraction, garages.flatMap(garage => garage.specialisms));
   const result = validation.status === "valid" ? matchGarages(validation.request, garages) : validation;
   if (result.status !== "needs_information") {

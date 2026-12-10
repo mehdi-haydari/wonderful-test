@@ -43,7 +43,7 @@ test("shared contract accepts nullable fields and trims values while validating 
 
 test("shared schema requires exactly the four nullable extraction fields and catalogue services", () => {
   const schema = buildExtractionSchema(["engine_management"]);
-  assert.deepEqual(schema.required, ["brand", "city", "problem", "service"]);
+  assert.deepEqual(schema.required, ["brand", "city", "service"]);
   assert.equal(schema.additionalProperties, false);
   const properties = schema.properties as Record<string, { type: string[]; enum?: (string | null)[] }>;
   for (const field of ["brand", "city", "problem", "service"]) {
@@ -85,4 +85,15 @@ test("unknown provider selection fails before any provider call", async t => {
 
   assert.equal(calls, 0);
   assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("omitted symptoms remain omitted while explicitly unavailable symptoms remain null", () => {
+  const unasked = { brand: "Volkswagen", city: "London", service: null };
+  const result = validateExtractedServiceRequest(unasked, ["engine_management"]);
+  assert.deepEqual(result, unasked);
+  assert.equal(Object.hasOwn(result!, "problem"), false);
+  const unavailable = { ...unasked, problem: null };
+  assert.deepEqual(validateExtractedServiceRequest(unavailable, ["engine_management"]), unavailable);
+  assert.equal(validateExtractedServiceRequest({ city: "London", service: null }, []), undefined);
+  assert.equal(validateExtractedServiceRequest({ ...unasked, problem: 42 }, []), undefined);
 });

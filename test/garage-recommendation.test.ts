@@ -29,9 +29,10 @@ test("asks about each missing field, including symptoms when the service is ambi
   ] as const;
 
   for (const [field, topic, text] of examples) {
-    const partial = field === "service"
+    let partial: Record<string, unknown> = field === "service"
       ? { ...extraction, problem: "Unfamiliar noise", service: null }
       : { ...extraction, [field]: null };
+    if (field === "problem") delete partial.problem;
     const result = await recommendGarages({ text }, initialCatalogue, { fetch: mockCompletion(partial) });
     assert.equal(result.status, "needs_information");
     assert.deepEqual(result.extraction, partial);
@@ -151,4 +152,47 @@ test("matches against the catalogue snapshot used to build the extraction reques
   assert.equal(result.candidates[0].garage_id, "A");
   assert.equal(result.candidates[0].matched_brand, extraction.brand);
   assert.equal(result.candidates[0].matched_service, extraction.service);
+});
+
+test("asks for unasked symptoms but stops symptom and service questions after explicit null", async t => {
+  mockOpenRouter(t);
+  const unasked = { brand: "Volkswagen", city: "London", service: null };
+  const first = await recommendGarages({ text: "Volkswagen in London" }, initialCatalogue,
+    { fetch: mockCompletion(unasked) });
+  assert.equal(first.status, "needs_information");
+  assert.equal(Object.hasOwn(first.extraction!, "problem"), false);
+  if (first.status !== "needs_information") return;
+  assert.match(first.followUpQuestion, /problem|symptoms/i);
+  for (const text of ["I don't have any symptoms", "idk", "nothing else"]) {
+    const history = [
+      { role: "user" as const, content: "Volkswagen in London" },
+      { role: "assistant" as const, content: first.followUpQuestion },
+    ];
+    const next = await recommendGarages({ text, history }, initialCatalogue,
+      { fetch: mockCompletion({ ...unasked, problem: null, service: "electrical" }) });
+    assert.equal(next.status, "insufficient_information");
+    assert.deepEqual(next.candidates, []);
+    assert.equal(next.extraction?.problem, null);
+    assert.equal(next.extraction?.service, null);
+    assert.equal(Object.hasOwn(next, "followUpQuestion"), false);
+  }
+});
+
+test("does not reopen an unavailable symptom question but accepts newly supplied details", async t => {
+  mockOpenRouter(t);
+  const empty = { brand: "Volkswagen", city: "London", service: null, problem: null };
+  const stopped = await recommendGarages({ text: "No symptoms available" }, initialCatalogue,
+    { fetch: mockCompletion(empty) });
+  const history = [
+    { role: "user" as const, content: "No symptoms available" },
+    { role: "assistant" as const, content: stopped.issues[0]!.message },
+  ];
+  const { problem, ...omitted } = empty;
+  const stillStopped = await recommendGarages({ text: "OK", history }, initialCatalogue,
+    { fetch: mockCompletion(omitted) });
+  assert.equal(stillStopped.status, "insufficient_information");
+  assert.equal(Object.hasOwn(stillStopped, "followUpQuestion"), false);
+  const corrected = await recommendGarages({ text: "Actually the engine light is on and it loses power", history },
+    initialCatalogue, { fetch: mockCompletion(extraction) });
+  assert.equal(corrected.status, "matched");
 });

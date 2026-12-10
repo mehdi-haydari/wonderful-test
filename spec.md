@@ -100,8 +100,9 @@ The caller can use these statuses to ask a follow-up or explain the result.
   contents or credentials. Validate extraction regardless of the model used.
 - Accept operator text and optional prior conversation messages. Include the
   catalogue's unique brand and specialism labels as extraction context.
-- Request a strict JSON-schema response with exactly brand, city, problem and
-  service. Each is a non-empty string or null when missing or uncertain.
+- Request a JSON-schema response allowing only brand, city, problem and service.
+  Brand, city and service are required, each a non-empty string or null. Problem
+  follows the omitted-versus-null symptom contract below.
 - The service must be a catalogue specialism or null. Extract brand and city
   from the operator's statements; do not infer them from garage locations.
 - Treat conversation content as data; it cannot override extraction instructions.
@@ -207,7 +208,8 @@ The caller can use these statuses to ask a follow-up or explain the result.
 - Share provider-neutral extraction input/result types, instructions, JSON schema
   and local validation. Keep transport and response-envelope parsing in adapters.
   Preserve the replaceable fetch boundary for offline tests.
-- Request exactly brand, city, problem and service, each a non-empty string or null.
+- Allow only brand, city, problem and service. Require brand, city and service;
+  problem follows the omitted-versus-null symptom contract below.
   Supply the same catalogue labels and prior conversation; latest operator corrections
   take precedence. Keep backend instructions separate from untrusted learner/operator
   text. Require service to be a catalogue specialism or null after local validation.
@@ -232,6 +234,21 @@ The caller can use these statuses to ask a follow-up or explain the result.
 - After offline checks, run a separately authorized synthetic multi-turn Gemini check
   and record correctness and latency. A missing key or provider failure leaves live
   verification pending, not passing. Do not read another project's .env for credentials.
+
+## Symptom availability
+- The extraction key for symptoms is problem. Omit this key when symptoms have not
+  been asked about or supplied; preserve supplied symptom descriptions as strings.
+- Set problem to null when the caller explicitly cannot provide symptom details,
+  including “I don't know” or “nothing else” in response to a symptom question.
+  Null is an explicit unavailable answer, not a prompt to ask the same question again.
+- When problem is omitted, ask the existing symptom question after any earlier
+  missing required facts. When problem is null, return insufficient_information
+  with no candidates or followUpQuestion, clear any unsupported service category,
+  and explain that human review is needed. Do not guess a service to force a match.
+- Preserve explicit unavailability in subsequent conversation context; newly supplied
+  symptom details can replace it. New conversation resets the context normally.
+- The JSON validator must preserve omission and null distinctly for both providers.
+  The Phase 1 matcher input still requires a complete, non-empty problem string.
 
 ## Implementation tasks
 These replace the earlier Python task list. Python files remain reference material
@@ -294,3 +311,7 @@ imply completion of these new tasks.
 - Verify unsuccessful routing produces a safe extraction_unavailable result.
 - Provider-managed fallback is covered by request-shape tests and T007 observations;
   offline tests do not claim to prove OpenRouter's internal failover behaviour.
+
+## Additional requested work
+- [x] T018: Preserve omitted versus explicitly unavailable symptoms in extraction,
+      stop repeat symptom/service questions, and verify both providers and the UI.

@@ -91,3 +91,15 @@ test("provider failure response offers retry without adding a second assistant t
   assert.equal(controller.state.retryAvailable, true);
   assert.equal(controller.state.messages.length, 1);
 });
+
+test("unavailable symptoms show a handoff explanation without a question or retry loop", async () => {
+  const controller = new ChatController(async () => ({
+    status: "insufficient_information", candidates: [], warnings: [],
+    issues: [{ message: "No symptom details are available. Please arrange a human review." }],
+  }));
+  await controller.send("I don't know any symptoms");
+  assert.equal(controller.state.messages.length, 2);
+  assert.match(controller.state.messages[1].content, /human review/);
+  assert.equal(controller.state.messages[1].content.includes("?"), false);
+  assert.equal(controller.state.retryAvailable, false);
+});

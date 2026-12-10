@@ -201,3 +201,14 @@ the library reports as an error.
 - The real company API URL and authentication method have not been supplied.
   Company refreshes require those settings. The bundled sample is available only
   through explicit mock configuration.
+
+## Unavailable symptom details
+
+The model output uses `problem` for the reported symptoms. If symptoms have not
+been asked about or supplied, this key is omitted. An explicit unavailable answer
+(such as “I don't know” to a symptom question) is `problem: null`.
+
+Omission can produce a follow-up. Explicit null produces `insufficient_information`
+with no garage candidates or further symptom question, and suggests human review.
+New symptom details can resume matching. The matcher never invents a service to
+work around unavailable symptoms.

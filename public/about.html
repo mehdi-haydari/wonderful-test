@@ -31,14 +31,14 @@
         <figcaption>Message-to-recommendation flow</figcaption>
         <ol class="flow-chart" aria-label="Conversation processing diagram">
           <li><span class="step-number">1</span><strong>Operator message + history</strong><span>For example: “A Volkswagen in London has an engine warning light.”</span></li>
-          <li><span class="step-number">2</span><strong>Gemini extraction</strong><span>Brand · city · problem · service. Missing or uncertain values should be null.</span></li>
+          <li><span class="step-number">2</span><strong>Gemini extraction</strong><span>Brand · city · problem · service. Unasked symptoms are omitted; explicitly unavailable symptoms are null.</span></li>
           <li><span class="step-number">3</span><strong>Application validation</strong><span>Check the four fields, their types and the catalogue service vocabulary.</span></li>
         </ol>
         <div class="flow-branches">
           <div class="branch"><p class="eyebrow">INFORMATION MISSING</p><h3>Ask one follow-up</h3><p>Code picks a fixed question for the first missing field: brand, city, problem, then service. The next reply goes through the flow again.</p></div>
           <div class="branch"><p class="eyebrow">ALL FIELDS PRESENT</p><h3>Run the matcher</h3><p>Code filters and orders actual catalogue records, then returns the shortlist with reasons.</p></div>
         </div>
-        <p class="figure-note">A provider failure follows a separate path: show a safe error, keep the conversation and offer Retry.</p>
+        <p class="figure-note">When the caller cannot provide symptom details, the assistant explains that human review is needed instead of repeating the symptom question. A provider failure follows a separate path: show a safe error, keep the conversation and offer Retry.</p>
       </figure>
       <p>The model is used for extraction. It does not generate garage names, choose the shortlist or write the fixed follow-up questions. Structured output is validated again in application code.</p>
     </section>
@@ -68,7 +68,7 @@
       <h2 id="limits-title">From a prototype to an operational co-pilot.</h2>
       <p>These are possible next steps, not features already implemented. The core separation would remain: the model interprets the conversation, while application code validates information and controls access to operational systems.</p>
       <ol class="improvement-list">
-        <li><h3>Explicit conversation state and a routing decision</h3><p>Maintain confirmed facts, unresolved symptoms and corrections in a structured session. Add a decision step that chooses whether to clarify, search or escalate, rather than treating four populated fields as sufficient evidence to route.</p></li>
+        <li><h3>Explicit conversation state and a routing decision</h3><p>Maintain confirmed facts, unresolved symptoms and corrections in a structured session. Distinguish information that has not been asked for from information the caller cannot provide. The current flow distinguishes omitted symptom information from an explicit unavailable answer and stops symptom questions when no details are available. A future decision step could choose targeted alternative questions when useful, while respecting the caller’s stated limits. It should choose whether to clarify, search or escalate, rather than treating four populated fields as sufficient evidence to route.</p></li>
         <li><h3>Separate tools for operational data</h3><p>Expose garage search, parts inventory and specialist availability through narrowly scoped tools with validated inputs. The model could request information, while application code checks and executes each operation. Keep bookings as a separate, explicitly confirmed action.</p></li>
         <li><h3>A refresh pipeline and shared catalogue store</h3><p>Move snapshots into shared durable storage and run validation and refreshes independently of calls. Publish a new catalogue version only after it passes checks; retain the previous version on failure. Use indexed brand, service and location queries as the catalogue grows.</p></li>
         <li><h3>Resilience and observability</h3><p>Add request tracing, stage-level timing, usage monitoring and bounded retry policies. Evaluate an explicit provider fallback for transient failures, with a total latency and cost budget. Track catalogue version and model configuration so failed interactions can be investigated.</p></li>
@@ -82,7 +82,7 @@
       <ol class="improvement-list">
         <li><h3>A labelled scenario set</h3><p>Build cases with automotive experts covering clear faults, vague descriptions, multiple symptoms, corrections, missing details, unsupported services and urgent situations. Label expected facts, acceptable routing categories and when the assistant should ask another question or hand off.</p></li>
         <li><h3>Extraction and matching checks</h3><p>Measure field-level accuracy, unsupported service inferences and whether unknown values stay unknown. Check garage eligibility, duplicate removal, city ordering and the three-result limit with deterministic assertions against a fixed catalogue version.</p></li>
-        <li><h3>Multi-turn conversation evaluations</h3><p>Simulate operators answering out of order, changing a vehicle or city, and correcting earlier information. Check that the assistant retains confirmed facts, asks useful questions and avoids routing too early. An LLM-as-a-judge can help score relevance and clarity, calibrated against human review; it should not be the sole judge of routing or safety.</p></li>
+        <li><h3>Multi-turn conversation evaluations</h3><p>Simulate operators answering out of order, changing a vehicle or city, and correcting earlier information. Include a caller who reports “noise”, then answers “I don’t know” and “nothing else”. Check that the assistant acknowledges unavailable information, does not repeat the same question, and offers human review without inventing a service category. Also check that it retains confirmed facts, asks useful questions and avoids routing too early. An LLM-as-a-judge can help score relevance and clarity, calibrated against human review; it should not be the sole judge of routing or safety.</p></li>
         <li><h3>Reliability, latency and cost</h3><p>Inject rate limits, timeouts, malformed output and stale data. Verify that failures preserve the conversation and never fabricate results. Track end-to-end p50 and p95 response times, provider failure rates, tokens and cost per completed routing session.</p></li>
         <li><h3>Regression gates and an operator pilot</h3><p>Run a held-out evaluation set before changing a prompt or model, alongside the existing offline tests. Then pilot with operators and measure handling time, manual corrections and whether the first garage has the required capability, parts and specialist. Use those outcomes to decide what to improve next.</p></li>
       </ol>

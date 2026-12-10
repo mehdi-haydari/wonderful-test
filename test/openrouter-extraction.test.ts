@@ -50,7 +50,7 @@ test("requests default free models in priority order and sends a strict catalogu
   assert.equal(schema.type, "object");
   assert.equal(schema.additionalProperties, false);
   const fields = ["brand", "city", "problem", "service"];
-  assert.deepEqual(schema.required, fields);
+  assert.deepEqual(schema.required, ["brand", "city", "service"]);
   assert.deepEqual(Object.keys(schema.properties).sort(), [...fields].sort());
   for (const field of fields) {
     assert.deepEqual(schema.properties[field].type, ["string", "null"]);

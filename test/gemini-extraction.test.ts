@@ -80,7 +80,7 @@ test("sends direct structured-output request with selected model, labels, histor
   });
   assert.equal(body.response_format.type, "text");
   assert.equal(body.response_format.mime_type, "application/json");
-  assert.deepEqual(body.response_format.schema.required, ["brand", "city", "problem", "service"]);
+  assert.deepEqual(body.response_format.schema.required, ["brand", "city", "service"]);
   assert.equal(init?.redirect, "error");
   assert.equal(logs.length, 1);
   assert.equal(logs[0][0], "Extraction diagnostic");
@@ -187,4 +187,21 @@ test("timeout includes response body reading and aborts the body request", async
   assert.equal(signal?.aborted, true);
   assertUnavailable(await pending);
   assert.equal((logs.at(-1)?.[1] as { outcome: string }).outcome, "timeout");
+});
+
+test("Gemini preserves omitted versus explicitly unavailable symptoms", async t => {
+  mockGemini(t);
+  for (const data of [
+    { brand: "Audi", city: "London", service: null },
+    { brand: "Audi", city: "London", service: null, problem: null },
+  ]) {
+    const result = await extractServiceRequest(input, initialCatalogue, {
+      fetch: async () => Response.json(interaction(JSON.stringify(data))),
+    });
+    assert.equal(result.status, "extracted");
+    if (result.status === "extracted") {
+      assert.deepEqual(result.extraction, data);
+      assert.equal(Object.hasOwn(result.extraction, "problem"), Object.hasOwn(data, "problem"));
+    }
+  }
 });
