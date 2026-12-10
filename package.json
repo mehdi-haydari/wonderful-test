@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --experimental-strip-types --test \"test/*.test.ts\""
+    "test": "npm run build && node --experimental-strip-types --test \"test/*.test.ts\"",
+    "refresh:catalogue": "npm run build && node dist/refresh-catalogue.js"
   },
   "dependencies": {
+    "proper-lockfile": "4.1.2",
     "unicode-case-folding": "1.1.2"
   },
   "devDependencies": {

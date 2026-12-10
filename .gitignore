@@ -3,6 +3,10 @@ dist/
 .env
 .env.*
 !.env.example
+catalogue-snapshot*.json
+*.refresh-target
+*.refresh-target.lock/
+*.tmp
 
 .idea
 .idea/

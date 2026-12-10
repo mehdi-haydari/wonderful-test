@@ -3,7 +3,8 @@
 A TypeScript component for a garage-service operator co-pilot. It takes structured
 vehicle-fault information and finds suitable garages in the supplied catalogue.
 
-**Phase 1 — Garage Matcher is complete.** The build and eight automated tests pass.
+The matcher, extraction client, recommendation flow, and catalogue refresh command
+are implemented and covered by offline tests.
 
 ## What it does
 
@@ -78,7 +79,8 @@ Every result contains `status`, `candidates`, `issues` and `warnings`.
 Each candidate includes `garage_id`, `name`, `city`, `country`, `phone`,
 `matched_brand`, `matched_service`, `same_city` and `reasons`. Missing phone numbers
 are returned as `null`. Empty candidate lists include an explanatory issue.
-Warnings are currently empty; later refresh work can report stale data there.
+Warnings identify catalogue snapshots more than 24 hours past their successful
+refresh time.
 
 ## Server-side extraction
 
@@ -94,8 +96,10 @@ unset, the client uses the order in `spec.md`. `options.timeoutMs` defaults to
 substitute a mock for offline verification.
 
 `recommendGarages(input, catalogue, options)` in `src/garage-recommendation.ts`
-runs extraction and matching together. It uses `sample.json` when the catalogue
-argument is omitted. The result includes the matching status, candidates,
+runs extraction and matching together. Pass a catalogue explicitly for fixture or
+development use, or pass a `CatalogueSnapshotStore` as the fourth argument to
+load the latest persisted snapshot. With no selected catalogue or store, it returns
+`data_unavailable`. The result includes the matching status, candidates,
 issues, and warnings alongside `extraction` and the responding `model` when
 available. A `needs_information` result also includes one `followUpQuestion`,
 focused on the first missing or unclear field. To continue a conversation, pass
@@ -107,6 +111,10 @@ the earlier messages and question as `history` and the operator's answer as
 - `src/service-request.ts` — request/result types, label normalization and input validation.
 - `src/garage-matching.ts` — catalogue validation, matching and candidate ordering.
 - `src/initial-catalogue.ts` — imports the initial JSON fixture.
+- `src/catalogue-snapshot.ts` — validated versioned persistence and stale detection.
+- `src/catalogue-refresh.ts` — bounded API refresh with atomic locking.
+- `src/refresh-catalogue.ts` — one-shot refresh command.
+- `test/catalogue-refresh.test.ts` — persistence, refresh and stale-data tests.
 - `test/garage-matching.test.ts` — repeatable matching and failure tests.
 - `test/openrouter-extraction.test.ts` — offline OpenRouter request and response tests.
 - `test/garage-recommendation.test.ts` — offline extraction-to-matching and follow-up tests.
@@ -116,11 +124,33 @@ the earlier messages and question as `history` and the operator's answer as
 
 ## Current limits and next phase
 
+Run `npm run refresh:catalogue` for a one-shot refresh. Configure
+`CATALOGUE_SNAPSHOT_PATH` to a persistent writable path. For the explicit local
+mock source, set `CATALOGUE_SOURCE=mock` and optionally
+`CATALOGUE_MOCK_SEED=sample` or a JSON file path. This writes a mock snapshot and
+does not contact the company API. For a configured company source, set
+`CATALOGUE_SOURCE=company` and `CATALOGUE_API_URL`. Set `CATALOGUE_API_KEY` when
+the company endpoint requires bearer authentication.
+
+Schedule `npm run refresh:catalogue` once daily using the host's scheduler and
+the same environment variables and persistent storage used by the application.
+No system schedule is installed by this project.
+
+Catalogue refresh locking uses `proper-lockfile` 4.1.2, verified on macOS with
+Node.js 22.14.0. Locks update their heartbeat every second and expire after five
+seconds without an update. Following a crash or `SIGKILL`, a later refresh can
+acquire the lock after stale-lock expiry. Filesystem timestamp rounding can delay
+that acquisition beyond five seconds. Normal completion releases the lock.
+All refresh processes must share the same persistent filesystem and lock settings.
+A process pause longer than the expiry interval can compromise its lock, which
+the library reports as an error.
+
 - City preference does not calculate distance or travel time. Cross-city results
   show their locations for the operator to assess.
 - `serviceable_parts` describes capabilities. Matching currently uses brand and
   service; current parts stock and appointment availability remain unverified.
 - Live LLM verification, urgency assessment and the operator interface are
   future work.
-- Catalogue storage and daily refresh are future work. The current fixture is
-  bundled at build time and has no automatic synchronization.
+- The real company API URL and authentication method have not been supplied.
+  Company refreshes require those settings. The bundled sample is available only
+  through explicit mock configuration.

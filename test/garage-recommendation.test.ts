@@ -10,7 +10,7 @@ const input = { text: "A Volkswagen in Manchester has an engine warning light an
 
 test("returns extracted information alongside the unchanged Phase 1 recommendations", async t => {
   mockOpenRouter(t);
-  const result = await recommendGarages(input, undefined, { fetch: mockCompletion() });
+  const result = await recommendGarages(input, initialCatalogue, { fetch: mockCompletion() });
 
   assert.equal(result.status, "matched");
   assert.deepEqual(result, {
@@ -100,6 +100,19 @@ test("reports an unavailable catalogue before sending a request", async t => {
 
   assert.equal(result.status, "data_unavailable");
   assert.deepEqual(result, { ...matchGarages(extraction, catalogue), extraction: null });
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("requires explicit catalogue or snapshot selection and preserves explicit null", async t => {
+  mockOpenRouter(t);
+  const fetch = t.mock.fn(mockCompletion());
+
+  const unselected = await recommendGarages(input, undefined, { fetch });
+  assert.equal(unselected.status, "data_unavailable");
+  assert.equal(fetch.mock.callCount(), 0);
+
+  const explicitlyNull = await recommendGarages(input, null, { fetch });
+  assert.equal(explicitlyNull.status, "data_unavailable");
   assert.equal(fetch.mock.callCount(), 0);
 });
 

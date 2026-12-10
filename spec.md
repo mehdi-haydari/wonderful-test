@@ -76,7 +76,7 @@ The caller can use these statuses to ask a follow-up or explain the result.
 - Preserve the last usable catalogue if refresh fails and expose a stale-data
   warning after 24 hours without a successful refresh.
 - Return data_unavailable when no usable catalogue exists.
-- Storage and refresh implementation will be specified in a later task.
+- Phase 3 defines local persistence and the daily refresh below.
 
 ## Phase 2: LLM extraction
 - Use OpenRouter chat completions and server-side OPENROUTER_KEY.
@@ -121,6 +121,35 @@ The caller can use these statuses to ask a follow-up or explain the result.
 - Keep keys in the server environment. Do not include them in browser code,
   source control, errors or logs. Local environment files must be ignored.
 
+## Phase 3: Daily catalogue refresh
+- Use a mocked company API until the real URL and authentication are available.
+  Keep the fetch boundary replaceable; never describe mock success as a live sync.
+- Persist a versioned JSON snapshot on the server filesystem with the catalogue,
+  source kind (mock or company), and timestamp of the last successful refresh.
+  Keep runtime snapshots out of source control. This requires writable persistent
+  storage; do not assume an ephemeral filesystem preserves data across restarts.
+- Read the latest saved snapshot for recommendations. Extraction and matching
+  must use the same snapshot for the full request. Do not fetch the company API
+  or call the LLM during catalogue loading or refresh.
+- Use sample.json only as an explicit development/mock seed. Do not silently
+  replace missing or corrupt company data with the sample or mark it fresh.
+- Fetch the full JSON array with a bounded timeout. Validate it using the current
+  catalogue rules, preserving order and skipping malformed individual records.
+  Reject a malformed top-level response or one with no usable records.
+- Write the replacement to a temporary file and atomically rename it only after
+  validation succeeds. A network, HTTP, parsing, validation or persistence failure
+  must preserve the last usable snapshot and its successful-refresh timestamp.
+- Expose a safe refresh result with success/failure, usable/skipped record counts
+  when available, and last successful refresh time. Never log credentials or raw
+  response bodies. Configure real source credentials server-side when supplied.
+- Once the last successful refresh is more than 24 hours old, continue serving
+  that snapshot with a stale-catalogue warning. An unreadable or absent snapshot
+  with no explicitly configured mock seed returns data_unavailable.
+- Provide a runnable one-shot refresh command and a daily scheduling entry point.
+  Keep scheduler setup separate from matching and extraction. Document how to
+  schedule it, but do not install a system schedule or deploy during these tasks.
+- Prevent overlapping refreshes from replacing newer data with an older fetch.
+
 ## Implementation tasks
 These replace the earlier Python task list. Python files remain reference material
 until the TypeScript replacement is verified. Completed interview tasks do not
@@ -134,6 +163,15 @@ imply completion of these new tasks.
 - [x] T006: Add offline extraction and orchestration tests, preserving Phase 1 tests.
 - [x] T007: Run a small live check with synthetic operator messages and document
       extraction correctness, observed latency and any endpoint limitations.
+- [x] T008: Add the persistent snapshot store and connect snapshot loading and
+      stale warnings to recommendations; preserve existing explicit-catalogue tests.
+- [x] T009: Add the bounded API refresh operation with mocked responses,
+      validation, atomic replacement and overlapping-refresh protection.
+- [x] T010: Add the one-shot refresh command, mock source configuration and daily
+      scheduling instructions without installing a scheduler.
+- [x] T011: Verify persistence across fresh store instances, refresh success and
+      failure preservation, invalid/empty data, timeouts, overlapping refreshes,
+      the 24-hour stale boundary and no-data behaviour. Update the README.
 
 ## Verification
 - Match a valid request using actual catalogue labels.

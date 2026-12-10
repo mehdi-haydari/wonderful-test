@@ -1,5 +1,5 @@
 import { matchGarages, unavailableCatalogue, validateCatalogue } from "./garage-matching.js";
-import { initialCatalogue } from "./initial-catalogue.js";
+import { CatalogueSnapshotStore } from "./catalogue-snapshot.js";
 import {
   extractServiceRequest,
   type ExtractedServiceRequest,
@@ -44,7 +44,7 @@ export type RecommendationResult =
       status: "extraction_unavailable";
       candidates: [];
       issues: [MatchIssue];
-      warnings: [];
+      warnings: string[];
       extraction: null;
     };
 
@@ -58,22 +58,29 @@ function describeIssue(issue: MatchIssue): MatchIssue {
 
 export async function recommendGarages(
   input: ExtractionInput,
-  catalogue: unknown = initialCatalogue,
+  catalogue?: unknown,
   options?: ExtractionOptions,
+  store?: CatalogueSnapshotStore,
 ): Promise<RecommendationResult> {
-  // Use one catalogue view for extraction and matching across the provider call.
-  const garages = structuredClone(validateCatalogue(catalogue));
+  const snapshot = catalogue === undefined && store ? await store.load() : undefined;
+  const sourceCatalogue = catalogue !== undefined
+    ? catalogue
+    : snapshot?.catalogue;
+  const garages = structuredClone(validateCatalogue(sourceCatalogue));
   if (garages.length === 0) {
     return { ...unavailableCatalogue(), extraction: null };
   }
 
+  const warnings = snapshot?.stale
+    ? ["The garage catalogue snapshot is more than 24 hours old."]
+    : [];
   const outcome = await extractServiceRequest(input, garages, options);
   if (outcome.status === "extraction_unavailable") {
     return {
       status: outcome.status,
       candidates: [],
       issues: [{ message: outcome.message }],
-      warnings: [],
+      warnings,
       extraction: null,
     };
   }
@@ -82,12 +89,13 @@ export async function recommendGarages(
   const validation = validateServiceRequest(extraction, garages.flatMap(garage => garage.specialisms));
   const result = validation.status === "valid" ? matchGarages(validation.request, garages) : validation;
   if (result.status !== "needs_information") {
-    return { ...result, extraction, model };
+    return { ...result, extraction, model, warnings };
   }
 
   const [firstIssue, ...otherIssues] = result.issues;
   return {
     ...result,
+    warnings,
     extraction,
     model,
     issues: [describeIssue(firstIssue), ...otherIssues.map(describeIssue)],
