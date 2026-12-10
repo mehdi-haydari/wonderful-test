@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#EFE6DE">
+  <title>How it works · Garage referrals</title>
+  <link rel="stylesheet" href="/chat.css">
+</head>
+<body>
+  <main class="shell about-page">
+    <header class="topbar">
+      <div><p class="eyebrow">BEHIND THE DEMO</p><h1>From a call to a garage</h1></div>
+      <nav aria-label="Main navigation"><a class="button button-secondary" href="/">Back to chat</a></nav>
+    </header>
+    <section class="about-intro" aria-labelledby="purpose">
+      <p class="eyebrow">HOW IT WORKS · LIMITATIONS · NEXT STEPS</p>
+      <h2 id="purpose">A co-pilot for the operator.</h2>
+      <p>This prototype helps a helpline operator turn a caller’s description into a shortlist of garages. It combines language-model extraction with explicit validation and deterministic matching. The operator reviews the recommendation; it does not book a repair or confirm a diagnosis.</p>
+      <div class="facts" aria-label="Demo facts">
+        <p><strong>250</strong><span>records in the supplied mock catalogue</span></p>
+        <p><strong>4</strong><span>fields extracted from the conversation</span></p>
+        <p><strong>Up to 3</strong><span>garage recommendations per result</span></p>
+      </div>
+    </section>
+    <section class="about-section" aria-labelledby="conversation-title">
+      <p class="eyebrow">01 / THE CONVERSATION</p>
+      <h2 id="conversation-title">Language in. Structured information out.</h2>
+      <p>The browser sends the latest message and earlier conversation turns to the backend. Gemini extracts the vehicle make, city, reported problem and a service category from the catalogue. OpenRouter remains a configurable alternative.</p>
+      <figure class="process-figure">
+        <figcaption>Message-to-recommendation flow</figcaption>
+        <ol class="flow-chart" aria-label="Conversation processing diagram">
+          <li><span class="step-number">1</span><strong>Operator message + history</strong><span>For example: “A Volkswagen in London has an engine warning light.”</span></li>
+          <li><span class="step-number">2</span><strong>Gemini extraction</strong><span>Brand · city · problem · service. Missing or uncertain values should be null.</span></li>
+          <li><span class="step-number">3</span><strong>Application validation</strong><span>Check the four fields, their types and the catalogue service vocabulary.</span></li>
+        </ol>
+        <div class="flow-branches">
+          <div class="branch"><p class="eyebrow">INFORMATION MISSING</p><h3>Ask one follow-up</h3><p>Code picks a fixed question for the first missing field: brand, city, problem, then service. The next reply goes through the flow again.</p></div>
+          <div class="branch"><p class="eyebrow">ALL FIELDS PRESENT</p><h3>Run the matcher</h3><p>Code filters and orders actual catalogue records, then returns the shortlist with reasons.</p></div>
+        </div>
+        <p class="figure-note">A provider failure follows a separate path: show a safe error, keep the conversation and offer Retry.</p>
+      </figure>
+      <p>The model is used for extraction. It does not generate garage names, choose the shortlist or write the fixed follow-up questions. Structured output is validated again in application code.</p>
+    </section>
+    <section class="about-section" aria-labelledby="matching-title">
+      <p class="eyebrow">02 / THE MATCHER</p>
+      <h2 id="matching-title">A shortlist you can trace back to the data.</h2>
+      <figure class="process-figure">
+        <figcaption>Garage selection and ordering</figcaption>
+        <ol class="flow-chart matching-chart" aria-label="Garage matching diagram">
+          <li><span class="step-number">1</span><strong>Usable catalogue records</strong><span>Skip records missing required matching information.</span></li>
+          <li><span class="step-number">2</span><strong>Brand AND service must match</strong><span>A garage must support the vehicle make and list the extracted specialism.</span></li>
+          <li><span class="step-number">3</span><strong>Same-city garages first</strong><span>Other cities remain eligible. Within each group, retain catalogue order.</span></li>
+          <li><span class="step-number">4</span><strong>Return up to three distinct garages</strong><span>Show location, available phone and the reasons each record matched.</span></li>
+        </ol>
+      </figure>
+      <p>This is city preference, not distance-based routing. If only one garage qualifies, the result contains one. If none qualify, the assistant explains that instead of inventing a match.</p>
+    </section>
+    <section class="about-section" aria-labelledby="data-title">
+      <p class="eyebrow">03 / DATA &amp; RELIABILITY</p>
+      <h2 id="data-title">Mock data, with an explicit refresh path.</h2>
+      <p>The deployed demo uses a bundled copy of the supplied 250-record mock catalogue. There is no real franchise API connected and no live stock or appointment lookup.</p>
+      <p>The repository also includes a separate daily-refresh workflow: fetch a configured source, validate it and replace a saved snapshot atomically. Failed refreshes preserve the last usable snapshot; the snapshot-backed path warns when data is more than 24 hours old. That filesystem-based workflow is separate from the bundled data used by this deployment.</p>
+      <p>Provider requests have a default 10-second deadline. Network failures, rate limits and invalid output return an unavailable result. The browser keeps the conversation in memory for retry, and New conversation prevents late responses from restoring an old chat. API keys stay on the backend.</p>
+    </section>
+    <section class="about-section" aria-labelledby="limits-title">
+      <p class="eyebrow">04 / WHAT STILL NEEDS WORK</p>
+      <h2 id="limits-title">Valid JSON is not the same as a justified conclusion.</h2>
+      <div class="example-box"><p class="eyebrow">OBSERVED LIMITATION</p><h3>“My BMW is dead.”</h3><p>The model classified this as electrical before asking what “dead” meant. Once the city was provided, the application had all four fields and returned garages. The response passed structural validation, but the category was not sufficiently supported by the symptoms.</p></div>
+      <ul class="editorial-list">
+        <li><strong>Ambiguity:</strong> the current guard checks field shape and allowed service labels, not whether there is enough evidence for a classification.</li>
+        <li><strong>Urgency:</strong> the prototype does not assess whether a vehicle is safe to drive or whether emergency assistance is needed.</li>
+        <li><strong>Routing:</strong> city names do not measure travel distance. Source order does not rank garage quality or availability.</li>
+        <li><strong>Capabilities:</strong> listed parts and specialisms describe capability, not current stock or an available specialist.</li>
+        <li><strong>Conversation:</strong> history has finite request limits and lives in browser memory. Reloading the page clears it.</li>
+      </ul>
+    </section>
+    <section class="about-section" aria-labelledby="improvements-title">
+      <p class="eyebrow">05 / HOW IT COULD IMPROVE</p>
+      <h2 id="improvements-title">Improve the decision before expanding the interface.</h2>
+      <ol class="improvement-list">
+        <li><h3>Clarify before classifying</h3><p>Introduce an explicit “enough information to route” decision and targeted symptom questions. For the BMW example, first ask whether the engine turns over and whether dashboard lights appear. Evaluate these rules against ambiguous descriptions.</p></li>
+        <li><h3>Handle urgent cases explicitly</h3><p>Develop escalation rules with automotive experts, including when the operator should stop garage routing and direct the caller to appropriate assistance.</p></li>
+        <li><h3>Connect operational data</h3><p>Use a real franchise feed, specialist availability and current parts stock. Add distance-based routing and make freshness visible to operators.</p></li>
+        <li><h3>Measure real outcomes</h3><p>Build a labelled set of call scenarios covering vague symptoms, corrections, unsupported faults and provider failures. Track classification accuracy, relevant follow-ups, response latency and whether the recommended garage can actually complete the repair.</p></li>
+        <li><h3>Prepare for day-to-day use</h3><p>Add appropriate access control, usage limits, operational monitoring and a data-retention policy before handling real customer calls. Extend to voice only after the text workflow is dependable.</p></li>
+      </ol>
+    </section>
+    <footer class="about-footer"><a href="/">Try the garage assistant</a><a href="https://github.com/mehdi-haydari/wonderful-test" target="_blank" rel="noopener noreferrer">View the source on GitHub</a></footer>
+  </main>
+</body>
+</html>

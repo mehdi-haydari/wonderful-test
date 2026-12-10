@@ -79,3 +79,53 @@ textarea { width: 100%; min-height: 76px; resize: vertical; padding: 12px; borde
   .welcome, .message { max-width: 94%; }
   .hint { max-width: 55%; line-height: 1.3; }
 }
+
+/* Explanation page: retain the two-color palette throughout. */
+a, a:visited { color: var(--cherry); }
+a:hover { text-decoration-thickness: 2px; }
+a.button { display: inline-flex; align-items: center; text-decoration: none; }
+.header-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
+.about-link { font-size: .9rem; font-weight: 700; text-underline-offset: 4px; }
+.about-page { gap: 0; line-height: 1.6; }
+.about-page .topbar { margin-bottom: 36px; }
+.about-page h2 { font-size: clamp(1.5rem, 4vw, 2.15rem); line-height: 1.2; margin: 8px 0 18px; }
+.about-page h3 { font-size: 1.1rem; line-height: 1.35; margin: 0 0 8px; }
+.about-page p { margin: 0 0 16px; }
+.about-page .eyebrow { margin-bottom: 8px; }
+.about-intro, .about-section { padding: 0 0 32px; }
+.about-section { border-top: 2px solid var(--cherry); padding-top: 30px; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 2px solid var(--cherry); margin-top: 28px; }
+.facts p { margin: 0; padding: 18px; }
+.facts p + p { border-left: 2px solid var(--cherry); }
+.facts strong, .facts span { display: block; }
+.facts strong { font-size: clamp(1.5rem, 4vw, 2.2rem); line-height: 1.2; margin-bottom: 8px; }
+.facts span { font-size: .85rem; }
+.process-figure { margin: 24px 0; }
+.process-figure figcaption { font-weight: 700; margin-bottom: 16px; }
+.flow-chart { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; }
+.flow-chart li { position: relative; border: 2px solid var(--cherry); padding: 18px 18px 18px 54px; }
+.flow-chart li:not(:last-child)::after { content: "↓"; position: absolute; bottom: -28px; left: calc(50% - .5em); height: 28px; line-height: 28px; font-size: 1.3rem; }
+.flow-chart strong, .flow-chart li > span:not(.step-number) { display: block; }
+.flow-chart li > span:not(.step-number) { font-size: .9rem; margin-top: 5px; }
+.step-number { position: absolute; left: 16px; top: 18px; font-weight: 700; }
+.flow-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding-top: 28px; }
+.branch { border: 2px dashed var(--cherry); padding: 18px; }
+.branch p:last-child { margin-bottom: 0; font-size: .9rem; }
+.figure-note { font-size: .85rem; margin-top: 14px !important; }
+.example-box { border: 2px dashed var(--cherry); padding: 20px; margin: 24px 0; }
+.example-box p:last-child { margin-bottom: 0; }
+.editorial-list { padding-left: 22px; }
+.editorial-list li { padding: 0 0 14px 4px; }
+.improvement-list { padding-left: 26px; }
+.improvement-list li { padding: 10px 0 6px 8px; }
+.improvement-list li::marker { font-weight: 700; }
+.about-footer { display: flex; flex-wrap: wrap; gap: 16px 28px; border-top: 2px solid var(--cherry); padding: 24px 0; font-weight: 700; }
+.about-page, .header-actions { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .topbar { flex-wrap: wrap; }
+  .header-actions { justify-content: flex-start; }
+  .facts { grid-template-columns: 1fr; }
+  .facts p + p { border-left: 0; border-top: 2px solid var(--cherry); }
+  .facts p { padding: 14px 18px; }
+  .flow-branches { grid-template-columns: 1fr; }
+}

@@ -60,6 +60,9 @@ export async function handleChatRequest(
     const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
     const staticAssets: Record<string, { file: string; contentType: string }> = {
       "/": { file: resolve(dirname(fileURLToPath(import.meta.url)), "../public/index.html"), contentType: "text/html; charset=utf-8" },
+      "/about": { file: resolve(dirname(fileURLToPath(import.meta.url)), "../public/about.html"), contentType: "text/html; charset=utf-8" },
+      "/about/": { file: resolve(dirname(fileURLToPath(import.meta.url)), "../public/about.html"), contentType: "text/html; charset=utf-8" },
+      "/about.html": { file: resolve(dirname(fileURLToPath(import.meta.url)), "../public/about.html"), contentType: "text/html; charset=utf-8" },
       "/chat.css": { file: resolve(dirname(fileURLToPath(import.meta.url)), "../public/chat.css"), contentType: "text/css; charset=utf-8" },
       "/chat.js": { file: resolve(dirname(fileURLToPath(import.meta.url)), "web/chat.js"), contentType: "text/javascript; charset=utf-8" },
     };
