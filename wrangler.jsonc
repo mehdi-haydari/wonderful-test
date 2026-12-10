@@ -3,7 +3,8 @@
   "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-12-10",
   "compatibility_flags": [
-    "nodejs_compat"
+    "nodejs_compat",
+    "fetch_redirect_error"
   ],
   "assets": {
     "directory": "dist/assets",
