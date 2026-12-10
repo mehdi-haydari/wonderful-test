@@ -60,7 +60,7 @@ export async function recommendGarages(
   input: ExtractionInput,
   catalogue?: unknown,
   options?: ExtractionOptions,
-  store?: CatalogueSnapshotStore,
+  store?: Pick<CatalogueSnapshotStore, "load">,
 ): Promise<RecommendationResult> {
   const snapshot = catalogue === undefined && store ? await store.load() : undefined;
   const sourceCatalogue = catalogue !== undefined

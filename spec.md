@@ -13,7 +13,9 @@ catalogue-backed recommendations for the operator co-pilot.
 - Use sample.json as the initial catalogue and deterministic test fixture.
 - Phase 1 matches fixed structured extraction. Phase 2 extracts operator input
   through OpenRouter and passes validated information to the existing matcher.
-- Urgency assessment, live stock checks, appointments and the operator UI are later work.
+- Phase 5 adds direct Gemini extraction with explicit provider selection.
+- Phase 4 adds an interactive text chat for the operator.
+- Urgency assessment, live stock checks, appointments and voice interaction remain outside scope.
 
 ## Input contract
 The input fields are brand, city, problem and service. Each must be a non-empty
@@ -69,9 +71,8 @@ The caller can use these statuses to ask a follow-up or explain the result.
 
 ## Catalogue data
 - Use sample.json as the initial catalogue. Preserve source ordering.
-- The company data needs refreshing once a day. The actual API endpoint and
-  authentication details have not been supplied; fixture reads must not be
-  presented as company API synchronization.
+- Exercise the daily-refresh workflow using a mocked company API. There is no
+  real company API for this demo; never present fixture refreshes as live synchronization.
 - Validate refreshed data before replacing the last usable catalogue.
 - Preserve the last usable catalogue if refresh fails and expose a stale-data
   warning after 24 hours without a successful refresh.
@@ -122,7 +123,7 @@ The caller can use these statuses to ask a follow-up or explain the result.
   source control, errors or logs. Local environment files must be ignored.
 
 ## Phase 3: Daily catalogue refresh
-- Use a mocked company API until the real URL and authentication are available.
+- Use a mocked company API for this demo; there is no real company endpoint.
   Keep the fetch boundary replaceable; never describe mock success as a live sync.
 - Persist a versioned JSON snapshot on the server filesystem with the catalogue,
   source kind (mock or company), and timestamp of the last successful refresh.
@@ -150,6 +151,88 @@ The caller can use these statuses to ask a follow-up or explain the result.
   schedule it, but do not install a system schedule or deploy during these tasks.
 - Prevent overlapping refreshes from replacing newer data with an older fetch.
 
+## Phase 4: Interactive operator chat
+- Provide an English text chat where an operator describes the vehicle, location
+  and symptoms, answers follow-up questions, and can correct previous details.
+- Add POST /api/chat. Accept JSON with text and optional history, using the existing
+  extraction input shape. History contains only user/assistant messages with string
+  content. Reject malformed JSON, blank text, invalid roles or invalid history with
+  HTTP 400 before calling the LLM. Set and document finite request/history limits;
+  reject over-limit input rather than silently discarding conversation context.
+- Return the existing RecommendationResult as JSON with HTTP 200 for domain
+  outcomes, including needs_information, no_match, data_unavailable and
+  extraction_unavailable. Unexpected server errors return a safe HTTP 500 response.
+- Use the configured saved mock catalogue through the existing recommendation
+  flow. Keep catalogue loading replaceable and separate from HTTP handling.
+  Missing/unusable data must not silently select sample.json or call the LLM.
+- Keep API keys and provider calls on the backend. Do not log operator messages,
+  conversation history or secrets. Do not make a second LLM call to write replies.
+- The browser keeps conversation history in memory and sends earlier user and
+  assistant messages with each new text. The current text appears once, not also
+  in history. No accounts, persistent chat storage or streaming are required.
+- Display needs_information.followUpQuestion as the assistant's next question.
+  For matched results, show up to three garage cards with name, city/country,
+  available phone and matching reasons. Explain no-match and unavailable results
+  using the returned safe issues. Display stale-data warnings visibly.
+- Derive assistant text for other outcomes from returned data in application code.
+  Carry that displayed text forward in history so follow-up corrections have context.
+  Render messages as text, never as executable HTML.
+- Allow one request at a time and show a pending status. Disable duplicate sends.
+  On network/server/provider failure, preserve the conversation and submitted text,
+  offer Retry, and resend the same turn without duplicating messages in history.
+- New conversation clears messages, inputs, errors and recommendations. Cancel or
+  ignore in-flight responses so a late result cannot populate the new conversation.
+- Use only Cherry Cola (#9A0002) and Cream Vanilla (#EFE6DE) for authored UI colors,
+  including text, backgrounds, borders, focus, pending, error and disabled states.
+  Do not add other color values, gradients, opacity-based color variants or shadows.
+  Use layout, wording, borders and patterns to distinguish states, not extra colors.
+- Use Cream Vanilla for the page and Cherry Cola for text and accents; primary
+  buttons and operator bubbles may invert the two colors. Keep the interface simple.
+- Support keyboard sending and visible focus, labelled inputs/buttons, announced
+  pending/error states, readable wrapped messages and a layout without horizontal
+  overflow at 320 px. Keep the composer usable on narrow screens.
+- Deployment, hosting configuration and infrastructure changes are outside these tasks.
+
+## Phase 5: Configurable Gemini extraction
+- Add server-side EXTRACTION_PROVIDER with supported values openrouter and gemini.
+  Keep openrouter as the default for backward compatibility. Select gemini explicitly
+  for the next manual run. Reject unknown provider values with a safe configuration
+  failure before any provider call; never silently switch providers.
+- Keep OpenRouter's existing free-model priority configuration and tests intact.
+  Do not add automatic cross-provider fallback or application retries.
+- Use GEMINI_API_KEY and an explicitly configured GEMINI_MODEL for direct Gemini
+  requests. Verify the model supports structured JSON output using current official
+  documentation during implementation. Do not invent a model ID or assume that
+  a Gemini app subscription includes API usage or that an available model is free.
+- Share provider-neutral extraction input/result types, instructions, JSON schema
+  and local validation. Keep transport and response-envelope parsing in adapters.
+  Preserve the replaceable fetch boundary for offline tests.
+- Request exactly brand, city, problem and service, each a non-empty string or null.
+  Supply the same catalogue labels and prior conversation; latest operator corrections
+  take precedence. Keep backend instructions separate from untrusted learner/operator
+  text. Require service to be a catalogue specialism or null after local validation.
+- Validate Gemini output locally even when structured output is enabled. Treat blocked,
+  refused, missing, malformed or truncated output as extraction_unavailable. The model
+  never invents or selects garages; the existing deterministic matcher does that.
+- Preserve the configurable ten-second total provider deadline, covering response-body
+  reading as well as network waiting. Abort outstanding work on timeout. Preserve
+  the chat endpoint/result contract, history, retry and new-conversation behaviour.
+- Emit safe backend diagnostics for provider, validated model ID, elapsed time and
+  outcome category: success, configuration, timeout, rate_limit, provider_error,
+  blocked_response or invalid_response. Never include keys, URLs containing keys,
+  raw errors/responses, prompts, operator text or conversation history in logs.
+  Keep user-facing unavailable messages generic; do not expose provider internals.
+- Keep all credentials on the backend. Document ignored .env setup and a local run
+  command that actually loads it. Provide placeholders only in example configuration;
+  do not copy or print real keys. Do not alter hosting or deployment configuration.
+- Automated tests use mocked Gemini and OpenRouter responses with no real API calls.
+  Cover provider selection and isolation, shared validation, nullable fields, follow-up
+  history/corrections, blocked/truncated/invalid output, HTTP 429 and other failures,
+  body-read timeout, sanitized diagnostics and unchanged endpoint/UI contracts.
+- After offline checks, run a separately authorized synthetic multi-turn Gemini check
+  and record correctness and latency. A missing key or provider failure leaves live
+  verification pending, not passing. Do not read another project's .env for credentials.
+
 ## Implementation tasks
 These replace the earlier Python task list. Python files remain reference material
 until the TypeScript replacement is verified. Completed interview tasks do not
@@ -172,6 +255,20 @@ imply completion of these new tasks.
 - [x] T011: Verify persistence across fresh store instances, refresh success and
       failure preservation, invalid/empty data, timeouts, overlapping refreshes,
       the 24-hour stale boundary and no-data behaviour. Update the README.
+- [x] T012: Implement the chat backend endpoint and local run command, with request
+      validation, injectable catalogue/provider boundaries and offline endpoint tests.
+- [x] T013: Implement the interactive chat UI using only the two approved colors,
+      with follow-ups, garage cards, history, retry and new-conversation controls.
+- [x] T014: Verify multi-turn follow-ups and corrections, retry without duplication,
+      reset during an in-flight request, unavailable/stale data, keyboard use and
+      narrow-screen layout. Check frontend assets contain no keys and update README.
+- [x] T015: Extract the shared extraction contract/validation and add explicit
+      provider selection without changing existing OpenRouter behaviour; test it offline.
+- [x] T016: Add the direct Gemini adapter, safe diagnostics and provider integration
+      with mocked-response tests. Verify the configured model's documented API support.
+- [ ] T017: Run provider, chat and UI regressions; document Gemini configuration and
+      .env loading. Record a synthetic live check only when separately authorized;
+      distinguish offline completion from pending live verification.
 
 ## Verification
 - Match a valid request using actual catalogue labels.
@@ -187,8 +284,8 @@ imply completion of these new tasks.
 - Automated tests run locally with mocked provider responses and no network access.
 - Cover complete requests, missing city/brand, ambiguous symptoms, follow-up
   context, unsupported services, invalid JSON/types, timeout and provider failure.
-- Live verification is limited to T007, uses synthetic data and the selected free
-  model, and must not print API keys or treat a provider failure as a passing check.
+- Live verification is limited to separately authorized synthetic checks for T007
+  or T017. Never print API keys or treat a provider failure as a passing check.
 
 ## Free-model routing verification
 - Verify model priority, default configuration and OPENROUTER_MODELS overrides.

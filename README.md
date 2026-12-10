@@ -3,8 +3,8 @@
 A TypeScript component for a garage-service operator co-pilot. It takes structured
 vehicle-fault information and finds suitable garages in the supplied catalogue.
 
-The matcher, extraction client, recommendation flow, and catalogue refresh command
-are implemented and covered by offline tests.
+The matcher, extraction client, recommendation flow, catalogue refresh command,
+and operator chat are implemented and covered by offline tests.
 
 ## What it does
 
@@ -13,15 +13,17 @@ are implemented and covered by offline tests.
 - Prioritizes the customer's city, then considers garages in other cities.
 - Returns up to three distinct garages with contact details and matching reasons.
 - Reports missing information, no matches and unavailable catalogue data explicitly.
+- Provides an English chat for follow-up questions, corrections and garage referrals.
 
 Matching uses the supplied `service` label. The Phase 1 examples and tests use
 fixed JSON inputs and the 250-garage `sample.json` fixture.
 
 ## Setup
 
-Install Node.js and npm. This project has been verified with Node.js 23.9.0.
+Install Node.js 22.14.0 or newer and npm.
 The test command requires a Node version supporting `--experimental-strip-types`
-and JSON import attributes.
+and JSON import attributes. The application commands load the project-root `.env`
+with Node's `--env-file-if-exists` option.
 
 ```bash
 npm ci
@@ -34,11 +36,11 @@ npm run build
 npm test
 ```
 
-The command builds TypeScript and runs the matching, extraction, and
-recommendation suites. The extraction and recommendation tests use mocked
-OpenRouter responses and require no API key or network access. They cover free
-model routing configuration, response validation, timeouts, provider failures,
-and follow-up questions with conversation history.
+The command builds TypeScript and runs the matching, extraction, recommendation,
+chat endpoint and chat interaction suites. Provider calls are mocked, so the
+tests require no API key or network access. They cover free model routing,
+response validation, timeouts, provider failures, follow-up history, corrections,
+retry and new-conversation state.
 
 ## Try a request
 
@@ -89,11 +91,19 @@ accepts operator `text` and optional `history` with `user` and `assistant`
 messages. It returns validated extraction fields and the responding model ID, or
 `extraction_unavailable`. Fields the model cannot determine are `null`.
 
-Set `OPENROUTER_KEY` in the server environment. The optional `OPENROUTER_MODELS`
-setting takes a JSON array of free model IDs in priority order. With the setting
-unset, the client uses the order in `spec.md`. `options.timeoutMs` defaults to
-10,000 milliseconds for the entire provider request. `options.fetch` lets callers
+Set `EXTRACTION_PROVIDER` to `openrouter` or `gemini`; it defaults to
+`openrouter`. OpenRouter uses server-side `OPENROUTER_KEY`. Its optional
+`OPENROUTER_MODELS` setting takes a JSON array of free model IDs in priority
+order; when unset, the client uses the order in `spec.md`. Gemini uses
+`GEMINI_API_KEY` and an explicit `GEMINI_MODEL`. Both providers use the same
+10-second total request timeout by default. `options.fetch` lets callers
 substitute a mock for offline verification.
+
+For local configuration, copy `.env.example` to `.env` and replace the
+credential placeholder with a key from the provider you selected. `.env` is
+ignored by Git. Run `npm start` to build and start the chat server; the command
+loads `.env` automatically. For the bundled local mock catalogue, run
+`npm run refresh:catalogue` first; that command also loads `.env`.
 
 `recommendGarages(input, catalogue, options)` in `src/garage-recommendation.ts`
 runs extraction and matching together. Pass a catalogue explicitly for fixture or
@@ -106,6 +116,27 @@ focused on the first missing or unclear field. To continue a conversation, pass
 the earlier messages and question as `history` and the operator's answer as
 `text` in a new call.
 
+## Chat API
+
+Run the app with `npm start`. It builds the TypeScript, loads `.env` when present,
+and starts the Node HTTP
+server on port 3000; set `PORT` to select another port. Open `http://localhost:3000/`
+for the chat UI. The server serves `POST /api/chat` and reads only the configured saved catalogue snapshot. Set
+`CATALOGUE_SNAPSHOT_PATH` to the persistent snapshot path used by the refresh
+command. The server does not select `sample.json` automatically. Set the
+credential required by `EXTRACTION_PROVIDER` before making requests that have a
+usable catalogue.
+
+Send JSON shaped as `{"text":"...","history":[{"role":"user|assistant","content":"..."}]}`;
+`history` is optional. The endpoint rejects malformed JSON, blank text, invalid
+history, and over-limit input with HTTP 400 before provider calls. Limits are
+64 KiB for the JSON body, 4,000 characters for current text, 20 history messages,
+and 4,000 characters per history message. Domain outcomes, including
+`needs_information`, `data_unavailable` and `extraction_unavailable`, return
+HTTP 200 in the existing recommendation result shape. Unexpected server errors
+return a safe HTTP 500 response. The catalogue store and provider fetch function
+are injectable for offline tests.
+
 ## Project files
 
 - `src/service-request.ts` — request/result types, label normalization and input validation.
@@ -114,7 +145,12 @@ the earlier messages and question as `history` and the operator's answer as
 - `src/catalogue-snapshot.ts` — validated versioned persistence and stale detection.
 - `src/catalogue-refresh.ts` — bounded API refresh with atomic locking.
 - `src/refresh-catalogue.ts` — one-shot refresh command.
+- `src/chat-server.ts` — `POST /api/chat` endpoint and local server command.
+- `web/chat.ts` — chat state, request flow and DOM rendering.
+- `public/` — chat page and Cherry Cola/Cream Vanilla styling.
 - `test/catalogue-refresh.test.ts` — persistence, refresh and stale-data tests.
+- `test/chat-server.test.ts` — offline endpoint validation and mocked provider tests.
+- `test/chat-ui.test.ts` — offline history, retry and conversation state tests.
 - `test/garage-matching.test.ts` — repeatable matching and failure tests.
 - `test/openrouter-extraction.test.ts` — offline OpenRouter request and response tests.
 - `test/garage-recommendation.test.ts` — offline extraction-to-matching and follow-up tests.
@@ -123,6 +159,17 @@ the earlier messages and question as `history` and the operator's answer as
 - `models.py` and `decider.py` — earlier interview reference implementation.
 
 ## Current limits and next phase
+
+### Gemini synthetic check
+
+On 2026-12-10, a synthetic first turn was attempted with the project-root `.env`
+and `GEMINI_MODEL=gemini-3.5-flash-lite`. The provider request failed before an
+HTTP response was received. The adapter recorded the safe `provider_error`
+category; a sanitized transport probe classified it as a network failure. The
+first attempt took 34 ms. No extraction correctness or provider latency was
+verified, and the correction follow-up turn did not run. Live Gemini verification
+remains pending. No messages, credentials, URLs, or raw provider responses were
+recorded.
 
 Run `npm run refresh:catalogue` for a one-shot refresh. Configure
 `CATALOGUE_SNAPSHOT_PATH` to a persistent writable path. For the explicit local
@@ -149,8 +196,8 @@ the library reports as an error.
   show their locations for the operator to assess.
 - `serviceable_parts` describes capabilities. Matching currently uses brand and
   service; current parts stock and appointment availability remain unverified.
-- Live LLM verification, urgency assessment and the operator interface are
-  future work.
+- Urgency assessment, live stock and appointment checks, and the real company API
+  configuration remain outside the verified demo.
 - The real company API URL and authentication method have not been supplied.
   Company refreshes require those settings. The bundled sample is available only
   through explicit mock configuration.

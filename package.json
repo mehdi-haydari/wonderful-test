@@ -4,9 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
     "test": "npm run build && node --experimental-strip-types --test \"test/*.test.ts\"",
-    "refresh:catalogue": "npm run build && node dist/refresh-catalogue.js"
+    "start": "npm run build && node --env-file-if-exists=.env dist/chat-server.js",
+    "refresh:catalogue": "npm run build && node --env-file-if-exists=.env dist/refresh-catalogue.js",
+    "build:cloudflare": "npm run build && node cloudflare/build.mjs",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "proper-lockfile": "4.1.2",
@@ -14,6 +17,7 @@
   },
   "devDependencies": {
     "@types/node": "22.14.0",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "wrangler": "4.173.0"
   }
 }

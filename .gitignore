@@ -10,3 +10,7 @@ catalogue-snapshot*.json
 
 .idea
 .idea/
+
+.wrangler/
+.dev.vars
+.dev.vars.*

@@ -1,0 +1,21 @@
+{
+  "name": "wonderful-garage-demo",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-10",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "assets": {
+    "directory": "dist/assets",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "vars": {
+    "EXTRACTION_PROVIDER": "gemini",
+    "GEMINI_MODEL": "gemini-3.5-flash-lite"
+  },
+  "build": {
+    "command": "npm run build:cloudflare"
+  }
+}

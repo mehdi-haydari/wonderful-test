@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#EFE6DE">
+    <title>Garage referral assistant</title>
+    <link rel="stylesheet" href="/chat.css">
+    <script type="module" src="/chat.js"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">OPERATOR CO-PILOT</p>
+          <h1>Garage referrals</h1>
+        </div>
+        <button id="new-conversation" class="button button-secondary" type="button">New conversation</button>
+      </header>
+      <section id="conversation" class="conversation" aria-label="Conversation" aria-live="polite" aria-relevant="additions text"></section>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <form id="composer" class="composer">
+        <label for="message">Describe the vehicle, city and reported problem</label>
+        <textarea id="message" name="message" rows="3" maxlength="4000" required></textarea>
+        <div class="composer-actions">
+          <span class="hint">Enter to send · Shift+Enter for a new line</span>
+          <button id="send" class="button button-primary" type="submit">Send</button>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>
