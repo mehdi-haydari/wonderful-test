@@ -4,7 +4,7 @@
     "module": "NodeNext",
     "resolveJsonModule": true,
     "lib": ["ES2022"],
-    "types": [],
+    "types": ["node"],
     "strict": true,
     "exactOptionalPropertyTypes": true,
     "rootDir": "src",

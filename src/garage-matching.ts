@@ -66,15 +66,19 @@ export function validateCatalogue(input: unknown): CatalogueGarage[] {
   return garages;
 }
 
+export function unavailableCatalogue(): Extract<MatchResult, { status: "data_unavailable" }> {
+  return {
+    status: "data_unavailable",
+    candidates: [],
+    issues: [{ message: "The garage catalogue is unavailable or has no usable records." }],
+    warnings: [],
+  };
+}
+
 export function matchGarages(input: unknown, catalogue: unknown): MatchResult {
   const garages = validateCatalogue(catalogue);
   if (garages.length === 0) {
-    return {
-      status: "data_unavailable",
-      candidates: [],
-      issues: [{ message: "The garage catalogue is unavailable or has no usable records." }],
-      warnings: [],
-    };
+    return unavailableCatalogue();
   }
 
   const validation = validateServiceRequest(input, garages.flatMap(garage => garage.specialisms));

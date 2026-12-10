@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --experimental-strip-types --test test/garage-matching.test.ts"
+    "test": "npm run build && node --experimental-strip-types --test \"test/*.test.ts\""
   },
   "dependencies": {
     "unicode-case-folding": "1.1.2"
   },
   "devDependencies": {
+    "@types/node": "22.14.0",
     "typescript": "5.9.3"
   }
 }

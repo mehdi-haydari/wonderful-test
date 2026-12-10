@@ -11,8 +11,9 @@ catalogue-backed recommendations for the operator co-pilot.
   up to three garage candidates with explanations.
 - Implement in TypeScript.
 - Use sample.json as the initial catalogue and deterministic test fixture.
-- LLM calls, conversation management, urgency assessment, live stock checks,
-  appointments and the operator UI are later work.
+- Phase 1 matches fixed structured extraction. Phase 2 extracts operator input
+  through OpenRouter and passes validated information to the existing matcher.
+- Urgency assessment, live stock checks, appointments and the operator UI are later work.
 
 ## Input contract
 The input fields are brand, city, problem and service. Each must be a non-empty
@@ -77,11 +78,48 @@ The caller can use these statuses to ask a follow-up or explain the result.
 - Return data_unavailable when no usable catalogue exists.
 - Storage and refresh implementation will be specified in a later task.
 
-## LLM integration and secrets
-- First test matching with fixed extracted JSON. Live LLM integration and
-  provider/model selection will be specified separately.
-- Keep LLM API keys server-side and outside source control, browser code and logs.
-- Keep local secrets in an ignored environment file; examples contain placeholders.
+## Phase 2: LLM extraction
+- Use OpenRouter chat completions and server-side OPENROUTER_KEY.
+- Configure model priority with OPENROUTER_MODELS, a JSON array of model IDs.
+  When unset, use this ordered list:
+  1. nvidia/nemotron-3.5-lightning:free
+  2. nvidia/nemotron-3.5-super-vl:free
+  3. openrouter/free
+- Send the list in OpenRouter's models parameter. The final openrouter/free
+  entry permits another compatible free model when preferred models fail.
+- Accept only :free model IDs or openrouter/free. Reject empty, malformed or
+  paid-model configuration before a provider call. Replace the previous singular
+  OPENROUTER_MODEL setting with OPENROUTER_MODELS.
+- Set provider.require_parameters to true and send the extraction JSON schema.
+- OpenRouter manages model fallbacks for supported upstream errors. Do not add
+  application retries initially. One configurable timeout (default 10 seconds)
+  bounds the complete request, including provider-managed fallbacks.
+- Free-model account quotas apply across the list. Fallback does not bypass them.
+- Record the actual returned model ID for diagnosis without logging message
+  contents or credentials. Validate extraction regardless of the model used.
+- Accept operator text and optional prior conversation messages. Include the
+  catalogue's unique brand and specialism labels as extraction context.
+- Request a strict JSON-schema response with exactly brand, city, problem and
+  service. Each is a non-empty string or null when missing or uncertain.
+- The service must be a catalogue specialism or null. Extract brand and city
+  from the operator's statements; do not infer them from garage locations.
+- Treat conversation content as data; it cannot override extraction instructions.
+- A service is a tentative routing category, not a confirmed vehicle diagnosis.
+  When symptoms are too ambiguous to select one category, return null.
+- Validate returned JSON, keys, types and service vocabulary in application code.
+  The model does not select or invent garages; matching stays deterministic.
+- For missing/uncertain values, return needs_information with field-specific
+  issues and a focused follow-up question. A later request can include prior
+  conversation and the operator's answer; no persistent session store is required.
+- With complete valid extraction, call the existing matcher and return its result
+  alongside the extracted information. Preserve all Phase 1 matching behaviour.
+- Use a replaceable fetch/client boundary for offline tests.
+- If compatible free routing cannot produce a response, return extraction_unavailable.
+- Missing credentials, timeouts, provider/rate-limit failures, truncated or malformed
+  responses return extraction_unavailable with a safe message. Distinguish those
+  failures from missing operator information. Never return fabricated matches.
+- Keep keys in the server environment. Do not include them in browser code,
+  source control, errors or logs. Local environment files must be ignored.
 
 ## Implementation tasks
 These replace the earlier Python task list. Python files remain reference material
@@ -91,6 +129,11 @@ imply completion of these new tasks.
 - [x] T001: Set up TypeScript and define request/result types and input validation.
 - [x] T002: Implement catalogue validation and city-first garage matching with reasons.
 - [x] T003: Test matching with fixed extraction and catalogue fixtures.
+- [x] T004: Implement the server-side OpenRouter extraction client and response validation.
+- [x] T005: Connect extraction to the matcher and add missing-information follow-ups.
+- [x] T006: Add offline extraction and orchestration tests, preserving Phase 1 tests.
+- [x] T007: Run a small live check with synthetic operator messages and document
+      extraction correctness, observed latency and any endpoint limitations.
 
 ## Verification
 - Match a valid request using actual catalogue labels.
@@ -103,4 +146,16 @@ imply completion of these new tasks.
 - Verify secrets are absent from browser assets, source files and logs.
 - Verify recommendations reference only eligible source records and do not
   imply current parts inventory or appointment availability.
-- Run tests locally without real LLM calls or network access.
+- Automated tests run locally with mocked provider responses and no network access.
+- Cover complete requests, missing city/brand, ambiguous symptoms, follow-up
+  context, unsupported services, invalid JSON/types, timeout and provider failure.
+- Live verification is limited to T007, uses synthetic data and the selected free
+  model, and must not print API keys or treat a provider failure as a passing check.
+
+## Free-model routing verification
+- Verify model priority, default configuration and OPENROUTER_MODELS overrides.
+- Reject paid IDs, empty lists and malformed configuration before network access.
+- Verify the request includes models, require_parameters and the extraction schema.
+- Verify unsuccessful routing produces a safe extraction_unavailable result.
+- Provider-managed fallback is covered by request-shape tests and T007 observations;
+  offline tests do not claim to prove OpenRouter's internal failover behaviour.

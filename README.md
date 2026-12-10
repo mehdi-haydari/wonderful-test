@@ -13,9 +13,8 @@ vehicle-fault information and finds suitable garages in the supplied catalogue.
 - Returns up to three distinct garages with contact details and matching reasons.
 - Reports missing information, no matches and unavailable catalogue data explicitly.
 
-Matching uses the supplied `service` label. A later LLM extraction step will derive
-that label from the operator's conversation. The current component runs with fixed
-JSON inputs and the 250-garage `sample.json` fixture.
+Matching uses the supplied `service` label. The Phase 1 examples and tests use
+fixed JSON inputs and the 250-garage `sample.json` fixture.
 
 ## Setup
 
@@ -34,9 +33,11 @@ npm run build
 npm test
 ```
 
-The command builds TypeScript and runs the eight Node test-runner tests. Coverage
-includes source-backed matching, city preference, ordering, deduplication, result
-limits, Unicode case folding, malformed input and unavailable data.
+The command builds TypeScript and runs the matching, extraction, and
+recommendation suites. The extraction and recommendation tests use mocked
+OpenRouter responses and require no API key or network access. They cover free
+model routing configuration, response validation, timeouts, provider failures,
+and follow-up questions with conversation history.
 
 ## Try a request
 
@@ -79,12 +80,36 @@ Each candidate includes `garage_id`, `name`, `city`, `country`, `phone`,
 are returned as `null`. Empty candidate lists include an explanatory issue.
 Warnings are currently empty; later refresh work can report stale data there.
 
+## Server-side extraction
+
+`extractServiceRequest(input, catalogue, options)` in `src/openrouter-extraction.ts`
+accepts operator `text` and optional `history` with `user` and `assistant`
+messages. It returns validated extraction fields and the responding model ID, or
+`extraction_unavailable`. Fields the model cannot determine are `null`.
+
+Set `OPENROUTER_KEY` in the server environment. The optional `OPENROUTER_MODELS`
+setting takes a JSON array of free model IDs in priority order. With the setting
+unset, the client uses the order in `spec.md`. `options.timeoutMs` defaults to
+10,000 milliseconds for the entire provider request. `options.fetch` lets callers
+substitute a mock for offline verification.
+
+`recommendGarages(input, catalogue, options)` in `src/garage-recommendation.ts`
+runs extraction and matching together. It uses `sample.json` when the catalogue
+argument is omitted. The result includes the matching status, candidates,
+issues, and warnings alongside `extraction` and the responding `model` when
+available. A `needs_information` result also includes one `followUpQuestion`,
+focused on the first missing or unclear field. To continue a conversation, pass
+the earlier messages and question as `history` and the operator's answer as
+`text` in a new call.
+
 ## Project files
 
 - `src/service-request.ts` — request/result types, label normalization and input validation.
 - `src/garage-matching.ts` — catalogue validation, matching and candidate ordering.
 - `src/initial-catalogue.ts` — imports the initial JSON fixture.
 - `test/garage-matching.test.ts` — repeatable matching and failure tests.
+- `test/openrouter-extraction.test.ts` — offline OpenRouter request and response tests.
+- `test/garage-recommendation.test.ts` — offline extraction-to-matching and follow-up tests.
 - `sample.json` — supplied garage catalogue.
 - `spec.md` — behaviour, assumptions and implementation tasks.
 - `models.py` and `decider.py` — earlier interview reference implementation.
@@ -95,10 +120,7 @@ Warnings are currently empty; later refresh work can report stale data there.
   show their locations for the operator to assess.
 - `serviceable_parts` describes capabilities. Matching currently uses brand and
   service; current parts stock and appointment availability remain unverified.
-- Live LLM extraction, conversation handling, urgency assessment and the operator
-  interface are future work.
+- Live LLM verification, urgency assessment and the operator interface are
+  future work.
 - Catalogue storage and daily refresh are future work. The current fixture is
   bundled at build time and has no automatic synchronization.
-
-The next phase will connect operator input to structured LLM extraction and feed
-validated results into this matcher. Provider API keys will stay server-side.
